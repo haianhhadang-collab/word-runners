@@ -29,11 +29,9 @@ File ra: `android/app/build/outputs/apk/debug/app-debug.apk`. Bước build tự
 
 Nếu đường dẫn thư mục có dấu tiếng Việt, chạy `build-apk.ps1` (script tạm gán ổ đĩa ảo để Gradle chạy được).
 
-## Cập nhật bản web
-Bản web chạy từ nhánh `gh-pages`, là nội dung thư mục `www/`. Sửa xong và commit lên `main` thì chạy:
-```
-git subtree push --prefix www origin gh-pages
-```
+## GitHub Actions
+- Mỗi lần đẩy lên nhánh `main`: tự build APK (tải ở mục Artifacts của lượt chạy) và tự cập nhật bản web trên GitHub Pages.
+- Đẩy một thẻ dạng `v*` (ví dụ `git tag v1.1` rồi `git push origin v1.1`): APK được đính vào bản phát hành của thẻ đó.
 
 ## Yêu cầu trên điện thoại
 - Android 8.0 trở lên.
