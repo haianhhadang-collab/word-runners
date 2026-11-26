@@ -193,3 +193,13 @@ button{font-family:inherit;color:inherit}
 .nogap .result-stars > * + *{margin-left:10px}
 .result-stars span{font-size:0}
 .nogap .section-label::before{margin-right:8px}
+
+/* ---------- Hiệu ứng ---------- */
+.toast{animation:toastin .38s cubic-bezier(.2,1.5,.4,1)}
+@keyframes toastin{0%{transform:translateX(-50%) scale(.6);opacity:0}100%{transform:translateX(-50%) scale(1);opacity:1}}
+.pick.chosen{animation:pickpop .4s cubic-bezier(.2,1.6,.4,1)}
+@keyframes pickpop{0%{transform:scale(1)}40%{transform:scale(1.1)}100%{transform:scale(1)}}
+.timer > div.low{background:#E5484D;animation:lowblink .5s steps(2,start) infinite}
+@keyframes lowblink{to{opacity:.45}}
+.result-stars span.pop{animation:starpop .55s cubic-bezier(.2,1.7,.4,1) both}
+@keyframes starpop{0%{transform:scale(0) rotate(-40deg);opacity:0}100%{transform:scale(1) rotate(0);opacity:1}}

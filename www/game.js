@@ -22,6 +22,8 @@
       if (!d.mode) d.mode = "read";
       if (d.tap === undefined) d.tap = true;
       if (d.sound === undefined) d.sound = true;
+      // trong app robot đã có nhạc nền riêng nên mặc định tắt nhạc của game
+      if (d.music === undefined) d.music = !window.MaiCa;
       if (d.hint === undefined) d.hint = true;
     },
     save: function () { try { localStorage.setItem(this.key, JSON.stringify(this.data)); } catch (e) {} },
@@ -130,10 +132,12 @@
     listen: function (handler) {
       this.handler = handler; this.active = true;
       if (!this.available()) return;
+      Music.duck("mic", true);
       this._start();
     },
     stop: function () {
       this.active = false; this.handler = null;
+      Music.duck("mic", false);
       if (this.mode === "native") { try { window.AndroidSpeech.stop(); } catch (e) {} }
       else if (this.mode === "web" && this.running) { try { this.rec.abort(); } catch (e) {} }
     },
@@ -168,6 +172,7 @@
   // ---------- Đọc mẫu (TTS) ----------
   var TTS = {
     speak: function (text, rate) {
+      Music.duck("tts", true, 700 + String(text).length * 90);
       if (window.AndroidTTS) { try { window.AndroidTTS.speak(text, "en-US", rate || 0.85); } catch (e) {} return; }
       if (!window.speechSynthesis) return;
       try {
@@ -179,28 +184,16 @@
     }
   };
 
-  // ---------- Âm thanh ngắn ----------
-  var Sfx = {
-    ctx: null,
-    tone: function (freqs, dur, type) {
-      if (!Store.data.sound) return;
-      try {
-        if (!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)();
-        var c = this.ctx, t = c.currentTime;
-        freqs.forEach(function (f, i) {
-          var o = c.createOscillator(), g = c.createGain();
-          o.type = type || "sine"; o.frequency.value = f;
-          g.gain.setValueAtTime(0.0001, t + i * dur);
-          g.gain.exponentialRampToValueAtTime(0.25, t + i * dur + 0.02);
-          g.gain.exponentialRampToValueAtTime(0.0001, t + (i + 1) * dur);
-          o.connect(g); g.connect(c.destination); o.start(t + i * dur); o.stop(t + (i + 1) * dur + 0.02);
-        });
-      } catch (e) {}
-    },
-    good: function () { this.tone([660, 880, 1175], 0.09, "triangle"); },
-    bad: function () { this.tone([220, 165], 0.16, "square"); },
-    win: function () { this.tone([523, 659, 784, 1046], 0.13, "triangle"); },
-    hit: function () { this.tone([330], 0.06, "triangle"); }
+  // ---------- Âm thanh (www/audio.js) ----------
+  // Sfx.x(...) gọi hiệu ứng x; thiếu audio.js thì bỏ qua.
+  var Sfx = {};
+  ["good", "bad", "tap", "ui", "whoosh", "gain", "splash", "gong", "shatter", "clash", "tick", "star", "win", "lose"].forEach(function (k) {
+    Sfx[k] = function (a) { var A = window.WRAudio; if (A) A.fx[k](a); };
+  });
+  var Music = {
+    play: function (name) { if (window.WRAudio) window.WRAudio.music(name); },
+    duck: function (key, on, ms) { if (window.WRAudio) window.WRAudio.duck(key, on, ms); },
+    apply: function () { var A = window.WRAudio; if (A) { A.setSound(Store.data.sound); A.setMusic(Store.data.music); } }
   };
 
   // ---------- Tiện ích ----------
@@ -220,6 +213,7 @@
       document.querySelectorAll(".screen").forEach(function (s) { s.classList.remove("active"); });
       $("scr-" + name).classList.add("active");
       this.screen = name;
+      if (name === "home" || name === "topic") Music.play("menu");
     },
     renderHome: function () {
       $("home-stars").textContent = Store.totalStars();
@@ -299,6 +293,7 @@
     var Yp = Math.max(H * 0.45, H - ph - 30 * U);
     var top = 92 * U;
     D0 = Math.max(10, (Yp - top) / (S * KZY) - 3);
+    if (!isFinite(D0)) D0 = 18;
     return { Yp: Yp, cx: W / 2 - D0 * S * KZX * 0.5, top: top };
   }
   function P3(x, z, h, L) { return [L.cx + x * S + z * S * KZX, L.Yp - z * S * KZY - h * S * KH]; }
@@ -332,11 +327,12 @@
       pairs: built.pairs, pool: built.pool, pi: -1, pair: null,
       crowd: 10, shown: 10, lane: 0, laneX: 0, timeLimit: lvl.time, fast: 0,
       phase: "run", wait: 1.2, scroll: 0, t: 0, paused: false,
-      pops: [], enemy: 0, enemyD: 60, fallen: [],
+      pops: [], enemy: 0, enemyD: 60, fallen: [], parts: [], shake: 0, flash: null, dustT: 0, tickT: 0, streak: 0,
       stats: { voice: 0, tap: 0, miss: 0, times: [], ok: {}, bad: {} }
     };
     $("hud-title").textContent = "Màn " + lvl.n + " · " + topic.en + (G.mode === "trans" ? " · Dịch từ" : "");
     UI.show("game");
+    Music.play("run");
     resize();
     panelRun("Chuẩn bị chạy", false);
     G.lock = null; var L0 = layout(); G.lock = { Yp: L0.Yp, cx: L0.cx, top: L0.top, D0: D0 };
@@ -377,6 +373,8 @@
     G.pair = { words: pr.words, rewards: pr.rewards, hard: pr.hard, d: D0, chosen: -1, how: null, born: G.t, resolved: false };
     var a = gateLabel(pr.words[0]), b = gateLabel(pr.words[1]);
     panelRun(G.mode === "trans" ? "Nói bằng tiếng Anh" : "Nói tên cổng muốn đi", true, pr.words);
+    Sfx.whoosh();
+    G.tickT = 0;
     var cands = [pr.words[0].en, pr.words[1].en];
     Speech.listen(function (list, fin) {
       if (!G || !G.pair || G.pair.chosen >= 0) return;
@@ -396,15 +394,22 @@
     var used = G.t - P.born, w = P.words[i];
     if (how === "voice") {
       G.stats.voice++; G.stats.times.push(used); G.stats.ok[w.en] = w; Store.word(w.en, true);
-      UI.toast(w.en + "!", G.mode === "trans" ? w.vi + " = " + w.en + " · chuẩn rồi" : "Chuẩn rồi, " + (i === 0 ? "rẽ trái" : "rẽ phải") + " nào", "");
+      G.streak++;
+      UI.toast(w.en + "!", G.streak >= 3 ? "🔥 " + G.streak + " cổng liền · giỏi quá!" : (G.mode === "trans" ? w.vi + " = " + w.en + " · chuẩn rồi" : "Chuẩn rồi, " + (i === 0 ? "rẽ trái" : "rẽ phải") + " nào"), "");
       Sfx.good();
       maiCa("dung", w.en);
+      var Lg = layout(), gm = gateMid(i, P, Lg, 2.5);
+      burst(gm[0], gm[1], 26, { colors: ["#F7D774", "#FFFFFF", COL.acc[i], "#F08A3C"], shape: "spark", speed: 230, up: 60 });
+      G.flash = { x: gm[0], y: gm[1], t: 0, color: COL.acc[i] };
+      if (used < Math.min(1.8, G.timeLimit * 0.4)) { var pn = P3(i === 0 ? -1.1 : 1.1, 1.0, 2.8, Lg); pop("Nhanh!", pn[0], pn[1], "#9FE3D6"); }
       // trả lời nhanh liên tiếp thì rút ngắn thời gian
       if (used < G.timeLimit * 0.5) { G.fast++; if (G.fast >= 2) { G.timeLimit = Math.max(G.lvl.time * 0.6, G.timeLimit * 0.9); G.fast = 0; } } else G.fast = 0;
     } else {
       G.stats.tap++;
       UI.toast(w.en, "Con chọn bằng tay. Lần sau thử nói nhé!", "blue");
-      Sfx.hit();
+      Sfx.tap();
+      var Lt = layout(), gt = gateMid(i, P, Lt, 2.5);
+      burst(gt[0], gt[1], 10, { colors: ["#C9B8FF", "#FFFFFF"], shape: "dot", speed: 140, up: 30 });
     }
     var hs = $("p-hstate"), hb = $("p-heard"), mic = $("p-mic");
     if (hs) hs.textContent = how === "voice" ? "CON ĐÃ NÓI" : "CON ĐÃ CHỌN";
@@ -422,6 +427,9 @@
       var r = P.rewards[P.chosen], before = G.crowd;
       G.crowd = r.op === "×" ? G.crowd * r.v : G.crowd + r.v;
       var pp0 = P3(G.lane * R * 0.5, 0.5, 2.2, L); pop("+" + (G.crowd - before), pp0[0], pp0[1], "#F7D774");
+      Sfx.gain(G.crowd - before);
+      var pc0 = P3(G.laneX, 0, 0.3, L);
+      burst(pc0[0], pc0[1], 18, { colors: ["#F07A2E", "#FFF4DE", "#F7D774"], shape: "conf", speed: 170, up: 120 });
       G.pair = null; G.wait = 0.9; G.lane = 0;
       updateHud();
     } else {
@@ -432,8 +440,12 @@
       P.words.forEach(function (w) { G.stats.bad[w.en] = w; Store.word(w.en, false); });
       G.fast = 0;
       G.timeLimit = Math.min(G.lvl.time * 1.5, G.timeLimit * 1.15);
-      for (var k = 0; k < Math.min(loss, 6); k++) { var fp = P3((Math.random() - 0.5) * 1.6, 0.4 + Math.random() * 0.4, 0, L); G.fallen.push({ x: fp[0], y: fp[1], t: 0 }); }
+      G.streak = 0;
+      for (var k = 0; k < Math.min(loss, 6); k++) { var fp = P3((Math.random() - 0.5) * 1.6, 0.4 + Math.random() * 0.4, 0, L); G.fallen.push({ x: fp[0], y: fp[1], t: 0, sp: false }); }
       var pm0 = P3(0.6, 0.6, 2.4, L); pop("−" + loss, pm0[0], pm0[1], "#F3AFC0");
+      var pb = P3(0, 0.5, 1.2, L);
+      burst(pb[0], pb[1], 16, { colors: ["#E8DCBC", "#C7B08C", "#A28B6C"], shape: "shard", speed: 200, up: 80 });
+      G.shake = 0.45;
       Sfx.bad();
       maiCa("sai", P.words[0].en);
       updateHud();
@@ -469,6 +481,7 @@
     var words = shuffle(G.pool.slice()).slice(0, G.lvl.boss);
     G.boss = { words: words, k: -1, res: [], t0: 0, limit: G.lvl.time + 2, hit: Math.round(G.enemyStart * 0.6 / words.length), hintShown: false };
     Speech.stop();
+    Music.play("boss"); Sfx.gong(); G.shake = 0.6;
     $("panel").innerHTML = '<p class="prompt">Đội bạn xuất hiện!</p><p class="hint">Chuẩn bị thử thách tốc độ…</p>';
     updateHud();
   }
@@ -524,7 +537,9 @@
       var e = project(G.enemyD, L);
       pop("−" + B.hit, e.x + 50 * U, e.y - 50 * U, "#C9B8FF");
       UI.toast(w.en + "!", "Hạ " + B.hit + " người đội bạn", "");
-      Sfx.good();
+      Sfx.good(); Sfx.shatter();
+      burst(e.x, e.y - 14 * U, 30, { colors: ["#9A8BD3", "#62529F", "#C9B8FF", "#FFF7C9"], shape: "shard", speed: 260, up: 120 });
+      G.shake = 0.25;
       maiCa("dung", w.en);
     } else {
       G.stats.miss++; G.stats.bad[w.en] = w; Store.word(w.en, false);
@@ -549,14 +564,21 @@
     var earned = Math.max(0, stars - prev);
     if (stars > prev) Store.data.stars[key] = stars;
     Store.save();
-    if (win) Sfx.win(); else Sfx.bad();
+    Music.play(null);
+    if (win) {
+      Sfx.win();
+      for (var c = 0; c < 70; c++) G.parts.push({ x: Math.random() * W, y: -10 - Math.random() * H * 0.5, vx: (Math.random() - 0.5) * 60, vy: 60 + Math.random() * 90, g: 40,
+        life: 2.6 + Math.random(), t: 0, size: (5 + Math.random() * 5) * U, color: ["#F07A2E", "#F7D774", "#2A9D8F", "#8A63D2", "#FFFFFF", "#F3AFC0"][c % 6], shape: "conf", rot: Math.random() * 6, vr: (Math.random() - 0.5) * 10 });
+    } else Sfx.lose();
     maiCa(win ? "thang" : "thua");
-    setTimeout(function () { showResult(win, stars, earned); }, 900);
+    setTimeout(function () { showResult(win, stars, earned); }, win ? 1500 : 1000);
   }
 
   function showResult(win, stars, earned) {
     var S = G.stats;
-    $("rs-stars").innerHTML = [0, 1, 2].map(function (i) { return '<span class="' + (i === 1 ? "mid " : "") + (i < stars ? "" : "off") + '">★</span>'; }).join("");
+    $("rs-stars").innerHTML = [0, 1, 2].map(function (i) { return '<span class="pop ' + (i === 1 ? "mid " : "") + (i < stars ? "" : "off") + '" style="animation-delay:' + (0.25 + i * 0.35) + 's">★</span>'; }).join("");
+    for (var si = 0; si < stars; si++) (function (k) { setTimeout(function () { if (UI.screen === "result") Sfx.star(k); }, 250 + k * 350); })(si);
+    setTimeout(function () { if (UI.screen === "result") Music.play("menu"); }, 2400);
     $("rs-title").textContent = win ? "Qua màn " + G.lvl.n + " rồi!" : "Suýt nữa thôi!";
     $("rs-sub").textContent = win ? "Đội con thắng với " + Math.max(1, G.crowd) + " người còn lại." : "Đội bạn đông hơn. Luyện từ rồi thử lại nhé!";
     var okList = Object.keys(S.ok), badList = Object.keys(S.bad).filter(function (k) { return !S.ok[k]; });
@@ -584,14 +606,17 @@
     var dt = last ? Math.min(0.05, (ts - last) / 1000) : 0;
     last = ts;
     if (!G.paused && !$("pause").classList.contains("hidden")) dt = 0;
-    if (!G.paused) update(dt);
+    if (!G.paused) update(dt); else updateFx(dt);
     draw(dt);
   }
 
   function speedNow() { return D0 / G.timeLimit; }
 
   function update(dt) {
+    if (!(dt >= 0)) dt = 0;
     G.t += dt;
+    if (!isFinite(G.scroll)) G.scroll = 0;
+    if (G.pair && !isFinite(G.pair.d)) G.pair.d = D0;
     var L = layout();
     if (G.phase === "run") {
       G.scroll += speedNow() * dt;
@@ -599,7 +624,8 @@
         G.pair.d -= speedNow() * dt;
         var frac = Math.max(0, G.pair.d / D0);
         var tb = $("p-timer"), sec = $("p-sec");
-        if (tb && G.pair.chosen < 0) { tb.style.width = (frac * 100) + "%"; }
+        if (tb && G.pair.chosen < 0) { tb.style.width = (frac * 100) + "%"; tb.classList.toggle("low", frac < 0.35); }
+        if (G.pair.chosen < 0 && frac < 0.35 && frac > 0) lowTimeTick(dt, frac < 0.18);
         if (sec && G.pair.chosen < 0) sec.textContent = fmtSec(frac * G.timeLimit) + "s";
         if (G.pair.d <= 0 && !G.pair.resolved) resolvePair();
       } else {
@@ -617,7 +643,8 @@
       if (G.bossWait > 0) { G.bossWait -= dt; if (G.bossWait <= 0) bossNext(); }
       else if (B.k >= 0 && B.k < B.words.length) {
         var el = G.t - B.t0, f = Math.max(0, 1 - el / B.limit);
-        var tb2 = $("p-timer"); if (tb2) tb2.style.width = (f * 100) + "%";
+        var tb2 = $("p-timer"); if (tb2) { tb2.style.width = (f * 100) + "%"; tb2.classList.toggle("low", f < 0.3); }
+        if (f < 0.3 && f > 0 && G.bossWait <= 0) lowTimeTick(dt, f < 0.15);
         if (!B.hintShown && el > B.limit * 0.5 && Store.data.hint) { B.hintShown = true; bossPanel(); }
         if (el >= B.limit) bossAnswer(false, false);
       }
@@ -627,6 +654,12 @@
       if (G.enemyD <= 3) {
         G.tick = (G.tick || 0) + dt;
         while (G.tick > 0.06 && G.enemy > 0 && G.crowd > 0) { G.tick -= 0.06; G.enemy--; G.crowd--; updateHud(); }
+        G.clashT = (G.clashT || 0) + dt;
+        if (G.clashT > 0.14 && G.enemy > 0 && G.crowd > 0) {
+          G.clashT = 0; Sfx.clash(); G.shake = Math.max(G.shake, 0.12);
+          var cp = P3((Math.random() - 0.5) * 1.6, G.enemyD * 0.5, 0.5, L);
+          burst(cp[0], cp[1], 6, { colors: ["#FFFFFF", "#F7D774", "#C9B8FF"], shape: "spark", speed: 160, up: 50 });
+        }
         if (G.enemy <= 0 || G.crowd <= 0) finishLevel(G.crowd > 0);
       }
     }
@@ -635,11 +668,84 @@
     G.laneX += (target - G.laneX) * Math.min(1, dt * 6);
     // số người hiển thị đuổi theo số thật
     if (G.shown !== G.crowd) G.shown += (G.crowd > G.shown ? 1 : -1) * Math.max(1, Math.round(Math.abs(G.crowd - G.shown) * 0.2));
+    // bụi dưới chân đội khi đang chạy
+    if (G.phase === "run" && G.crowd > 0) {
+      G.dustT += dt;
+      while (G.dustT > 0.09) {
+        G.dustT -= 0.09;
+        var dp = P3(G.laneX + (Math.random() - 0.5) * 1.4, -0.5 - Math.random() * 0.4, 0.05, L);
+        G.parts.push({ x: dp[0], y: dp[1], vx: (Math.random() - 0.5) * 12, vy: 18 + Math.random() * 10, g: -30, life: 0.7, t: 0, size: (3 + Math.random() * 3) * U, color: "#FFF4DE", shape: "puff" });
+      }
+    }
+    updateFx(dt);
+  }
+
+  // hạt, chữ nổi, người rơi, rung màn hình: vẫn chạy khi game dừng chờ (bảng "Hết giờ")
+  function updateFx(dt) {
     G.pops = G.pops.filter(function (p) { p.t += dt; return p.t < 1.2; });
-    G.fallen = G.fallen.filter(function (f) { f.t += dt; return f.t < 1.5; });
+    var splashed = false;
+    G.fallen = G.fallen.filter(function (f) {
+      f.t += dt;
+      if (!f.sp && f.t > 0.45) {
+        f.sp = true; splashed = true;
+        burst(f.x, f.y + 0.45 * 24 * U, 8, { colors: ["#E4F3FF", "#FFFFFF", "#7FB4F5"], shape: "dot", speed: 110, up: 140 });
+      }
+      return f.t < 1.5;
+    });
+    if (splashed) Sfx.splash();
+    G.parts =G.parts.filter(function (p) {
+      p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += p.g * dt;
+      if (p.rot !== undefined) p.rot += p.vr * dt;
+      return p.t < p.life;
+    });
+    if (G.parts.length > 400) G.parts.splice(0, G.parts.length - 400);
+    G.shake = Math.max(0, G.shake - dt);
+    if (G.flash) { G.flash.t += dt; if (G.flash.t > 0.6) G.flash = null; }
   }
 
   function pop(text, x, y, color) { G.pops.push({ text: text, x: x, y: y, color: color, t: 0 }); }
+
+  // ---------- Hiệu ứng hình ----------
+  function burst(x, y, n, o) {
+    for (var i = 0; i < n; i++) {
+      var a = Math.random() * Math.PI * 2, sp = o.speed * (0.35 + Math.random() * 0.65) * U;
+      G.parts.push({ x: x, y: y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp * 0.7 - (o.up || 0) * U, g: 320 * U,
+        life: 0.6 + Math.random() * 0.5, t: 0, size: (3 + Math.random() * 4) * U, color: o.colors[i % o.colors.length], shape: o.shape,
+        rot: Math.random() * 6.28, vr: (Math.random() - 0.5) * 14 });
+    }
+  }
+  function gateMid(i, P, L, h) { return P3(i === 0 ? -1.25 : 1.25, Math.max(0, P.d) + 0.15, h, L); }
+  function lowTimeTick(dt, urgent) {
+    G.tickT -= dt;
+    if (G.tickT <= 0) { Sfx.tick(urgent); G.tickT = urgent ? 0.25 : 0.5; }
+  }
+  function drawParts() {
+    G.parts.forEach(function (p) {
+      var k = p.t / p.life, a = Math.max(0, 1 - k);
+      ctx.globalAlpha = p.shape === "puff" ? a * 0.55 : a;
+      ctx.fillStyle = p.color;
+      if (p.shape === "puff") { ctx.beginPath(); ctx.arc(p.x, p.y, p.size * (1 + k * 1.5), 0, 6.283); ctx.fill(); }
+      else if (p.shape === "dot") { ctx.beginPath(); ctx.arc(p.x, p.y, p.size * 0.6, 0, 6.283); ctx.fill(); }
+      else {
+        ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot || 0);
+        var s = p.size;
+        if (p.shape === "conf") ctx.fillRect(-s * 0.6, -s * 0.3, s * 1.2, s * 0.6 * Math.abs(Math.cos(p.t * 8)) + 1);
+        else if (p.shape === "shard") poly([[0, -s], [s * 0.7, s * 0.5], [-s * 0.5, s * 0.6]], p.color);
+        else poly([[0, -s], [s * 0.35, 0], [0, s], [-s * 0.35, 0]], p.color);
+        ctx.restore();
+      }
+    });
+    ctx.globalAlpha = 1;
+    if (G.flash) {
+      var f = G.flash, q = f.t / 0.6;
+      ctx.globalAlpha = Math.max(0, 1 - q);
+      ctx.strokeStyle = "#FFFFFF"; ctx.lineWidth = 5 * U * (1 - q) + 1;
+      ctx.beginPath(); ctx.ellipse(f.x, f.y, (30 + q * 110) * U, (14 + q * 50) * U, 0, 0, 6.283); ctx.stroke();
+      ctx.strokeStyle = f.color; ctx.lineWidth = 3 * U * (1 - q) + 1;
+      ctx.beginPath(); ctx.ellipse(f.x, f.y, (20 + q * 80) * U, (10 + q * 36) * U, 0, 0, 6.283); ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+  }
 
   // ---------- Vẽ: sa bàn đảo đa giác ----------
   var COL = {
@@ -807,6 +913,8 @@
     var L = layout(), t = G ? G.t : 0, scroll = G ? G.scroll : 0;
     var zMin = -7, zMax = D0 + 9;
     ctx.clearRect(0, 0, W, H);
+    ctx.save();
+    if (G && G.shake > 0 && $("pause").classList.contains("hidden")) { var sa = Math.min(1, G.shake * 2.2) * 7 * U; ctx.translate((Math.random() - 0.5) * sa * 2, (Math.random() - 0.5) * sa * 2); ctx.scale(1, 1); }
     var g = ctx.createLinearGradient(0, 0, 0, H);
     g.addColorStop(0, COL.sea1); g.addColorStop(1, COL.sea2);
     ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
@@ -845,15 +953,26 @@
     gt.addColorStop(0, "rgba(255,238,220,0.85)"); gt.addColorStop(1, "rgba(255,238,220,0)");
     ctx.fillStyle = gt; ctx.fillRect(0, 0, W, H * 0.24);
 
-    if (!G) return;
+    if (!G) { ctx.restore(); return; }
+    drawParts();
     G.pops.forEach(function (p) {
       ctx.globalAlpha = Math.max(0, 1 - p.t / 1.2);
       ctx.textAlign = "center"; ctx.textBaseline = "middle";
-      ctx.font = "700 " + Math.round(40 * U) + "px " + SERIF;
+      // chữ nảy lên: phóng to nhanh rồi về cỡ thường
+      var sc = p.t < 0.12 ? 0.5 + p.t / 0.12 * 0.75 : p.t < 0.25 ? 1.25 - (p.t - 0.12) / 0.13 * 0.25 : 1;
+      ctx.font = "700 " + Math.round(40 * U * sc) + "px " + SERIF;
       ctx.lineWidth = 6 * U; ctx.strokeStyle = "#15131C"; ctx.strokeText(p.text, p.x, p.y - p.t * 50 * U);
       ctx.fillStyle = p.color; ctx.fillText(p.text, p.x, p.y - p.t * 50 * U);
       ctx.globalAlpha = 1;
     });
+    // viền đỏ nhấp nháy khi sắp hết giờ
+    var P = G.pair, low = P && !P.resolved && P.chosen < 0 && !G.paused ? Math.max(0, P.d) / D0 : 1;
+    if (low < 0.25) {
+      var pulse = 0.5 + 0.5 * Math.sin(t * 14), vg = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.max(W, H) * 0.75);
+      vg.addColorStop(0, "rgba(220,40,60,0)"); vg.addColorStop(1, "rgba(220,40,60," + (0.18 + pulse * 0.22) * (1 - low / 0.25) + ")");
+      ctx.fillStyle = vg; ctx.fillRect(-20, -20, W + 40, H + 40);
+    }
+    ctx.restore();
   }
 
   function drawGates(P, L, t) {
@@ -896,6 +1015,7 @@
   function onClick(e) {
     var t = e.target.closest ? e.target : null;
     if (!t) return;
+    if (t.closest("button, .word, [data-topic]") && !t.closest("[data-pick]")) Sfx.ui();
     var say = t.closest("[data-say]");
     if (say) { TTS.speak(say.getAttribute("data-say")); return; }
     var tp = t.closest("[data-topic]");
@@ -933,6 +1053,7 @@
   function togglePause(on) {
     if (!G) return;
     $("pause").classList.toggle("hidden", !on);
+    Music.duck("pause", on);
     if (on) { Speech.stop(); UI.micState(false); }
     else if (G.phase === "run" && G.pair && G.pair.chosen < 0 && !G.paused) {
       var cands = [G.pair.words[0].en, G.pair.words[1].en];
@@ -947,7 +1068,7 @@
   }
 
   function quitGame() {
-    Speech.stop(); $("pause").classList.add("hidden");
+    Speech.stop(); $("pause").classList.add("hidden"); Music.duck("pause", false);
     G = null; UI.openTopic(UI.topic);
   }
 
@@ -964,9 +1085,11 @@
   function init() {
     detectFlexGap();
     Store.load();
+    Music.apply();
+    Music.play("menu");
     Speech.init();
     cv = $("cv"); ctx = cv.getContext("2d");
-    window.addEventListener("resize", function () { if (UI.screen === "game") { resize(); if (G) { G.lock = null; var l = layout(); G.lock = { Yp: l.Yp, cx: l.cx, top: l.top, D0: D0 }; } } });
+    window.addEventListener("resize", function () { if (UI.screen === "game" && cv.clientWidth > 0 && cv.clientHeight > 0) { resize(); if (G) { G.lock = null; var l = layout(); G.lock = { Yp: l.Yp, cx: l.cx, top: l.top, D0: D0 }; } } });
     document.addEventListener("click", onClick);
     cv.addEventListener("pointerdown", function (e) {
       if (!G || G.phase !== "run" || !G.pair || G.pair.chosen >= 0 || G.paused) return;
@@ -977,7 +1100,7 @@
     $("mode-trans").onclick = function () { Store.data.mode = "trans"; Store.save(); UI.renderHome(); };
     $("btn-pause").onclick = function () { togglePause(true); };
     $("btn-resume").onclick = function () { togglePause(false); };
-    $("btn-restart").onclick = function () { var t = G.topicIdx, l = G.levelIdx; Speech.stop(); $("pause").classList.add("hidden"); startLevel(t, l); };
+    $("btn-restart").onclick = function () { var t = G.topicIdx, l = G.levelIdx; Speech.stop(); $("pause").classList.add("hidden"); Music.duck("pause", false); startLevel(t, l); };
     $("btn-quit").onclick = quitGame;
     $("rs-retry").onclick = function () { startLevel(G.topicIdx, G.levelIdx); };
     $("rs-home").onclick = function () { G = null; UI.openTopic(UI.topic); };
@@ -989,12 +1112,14 @@
     };
     $("btn-settings").onclick = function () {
       $("set-tap").checked = Store.data.tap; $("set-sound").checked = Store.data.sound; $("set-hint").checked = Store.data.hint;
+      $("set-music").checked = Store.data.music;
       $("mic-test-out").textContent = "";
       $("settings").classList.remove("hidden");
     };
     $("btn-close-settings").onclick = function () {
       Store.data.tap = $("set-tap").checked; Store.data.sound = $("set-sound").checked; Store.data.hint = $("set-hint").checked;
-      Store.save(); Speech.stop(); $("settings").classList.add("hidden"); UI.renderHome();
+      Store.data.music = $("set-music").checked;
+      Store.save(); Music.apply(); Speech.stop(); $("settings").classList.add("hidden"); UI.renderHome();
     };
     $("btn-test-mic").onclick = function () {
       var out = $("mic-test-out");

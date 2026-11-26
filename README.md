@@ -13,6 +13,8 @@ Giao diện theo không khí sổ tay phiêu lưu và sa bàn đảo đa giác n
 - 2 cách chơi: Đọc từ (cổng hiện chữ tiếng Anh) và Dịch từ (cổng hiện chữ tiếng Việt).
 - Thời gian mỗi cổng tự điều chỉnh: nói nhanh liên tiếp thì rút ngắn, trượt thì nới ra.
 - Không có micro: chạm vào cổng để chọn; trận cuối màn chuyển thành chọn 1 trong 2 đáp án.
+- Nhạc nền 3 bài (menu, chạy, trận cuối) và hiệu ứng âm thanh, tất cả tự tổng hợp bằng WebAudio trong `www/audio.js`, không cần tệp nhạc hay mạng. Nhạc tự nhỏ lại khi micro đang nghe hoặc khi máy đọc mẫu. Bật tắt riêng nhạc nền và hiệu ứng trong Cài đặt.
+- Hiệu ứng hình: hạt lấp lánh và vòng sáng khi nói đúng, bụi dưới chân đội, đá vỡ và nước bắn khi trượt, rung màn hình, viền đỏ khi sắp hết giờ, pha lê vỡ ở trận cuối, pháo giấy khi thắng, sao nảy ở màn kết quả.
 
 ## Thư mục
 - `www/`: mã game (HTML, CSS, JS). Chạy thử trên máy tính: `node serve.js` rồi mở http://localhost:5173 bằng Chrome.
@@ -31,7 +33,7 @@ Nếu đường dẫn thư mục có dấu tiếng Việt, chạy `build-apk.ps1
 
 ## GitHub Actions
 - Mỗi lần đẩy lên nhánh `main`: tự build APK (tải ở mục Artifacts của lượt chạy) và tự cập nhật bản web trên GitHub Pages.
-- Đẩy một thẻ dạng `v*` (ví dụ `git tag v1.1` rồi `git push origin v1.1`): APK được đính vào bản phát hành của thẻ đó.
+- APK do Actions build ký bằng khóa debug của máy chủ GitHub, khác khóa ở máy nhà, nên không cài đè được lên bản đã cài từ Releases; chỉ dùng để thử. Bản phát hành (Releases) đính APK build ở máy nhà: `gh release create vX.Y WordRunners.apk`.
 
 ## Yêu cầu trên điện thoại
 - Android 8.0 trở lên.

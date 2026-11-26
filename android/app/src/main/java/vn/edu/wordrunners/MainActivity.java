@@ -189,9 +189,15 @@ public class MainActivity extends Activity {
     @Override
     protected void onPause() {
         super.onPause();
-        web.evaluateJavascript("window.__back && document.getElementById('scr-game').classList.contains('active') && window.__back()", null);
+        web.evaluateJavascript("window.__back && document.getElementById('scr-game').classList.contains('active') && window.__back(); window.__appPause && window.__appPause(true)", null);
         wantListening = false;
         stopListening();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (web != null) web.evaluateJavascript("window.__appPause && window.__appPause(false)", null);
     }
 
     @Override
