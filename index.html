@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#BDE7FF">
+<title>Word Runners</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+
+  <!-- MÀN HÌNH CHÍNH: chọn chủ đề -->
+  <section id="scr-home" class="screen active" aria-label="Màn hình chính">
+    <header class="home-top">
+      <div class="pill"><span class="star-ico" aria-hidden="true">★</span><span><span id="home-stars">0</span>&nbsp;sao</span></div>
+      <button class="icon-btn" id="btn-settings" aria-label="Cài đặt">⚙</button>
+    </header>
+    <h1 class="logo">Word Runners</h1>
+    <div class="logo-rule" aria-hidden="true"></div>
+    <p class="tagline">Sổ tay phiêu lưu · Nói đúng từ tiếng Anh, đội chạy càng xa!</p>
+
+    <div class="section-label">Cách chơi</div>
+    <div class="seg" role="group" aria-label="Cách chơi">
+      <button id="mode-read" aria-pressed="true">Đọc từ<small>thấy “apple”, nói apple</small></button>
+      <button id="mode-trans" aria-pressed="false">Dịch từ<small>thấy “quả táo”, nói apple</small></button>
+    </div>
+
+    <div id="speech-warning" class="warn hidden"></div>
+
+    <div class="section-label">Chọn chủ đề <span id="topic-count" class="muted"></span></div>
+    <div id="topic-grid" class="topic-grid"></div>
+    <div class="page-no" aria-hidden="true">1</div>
+  </section>
+
+  <!-- CHỦ ĐỀ: chọn màn và học từ -->
+  <section id="scr-topic" class="screen" aria-label="Chủ đề">
+    <header class="bar">
+      <button class="icon-btn" data-back aria-label="Quay lại">←</button>
+      <div class="bar-title"><span id="tp-icon" class="tp-icon"></span><div><b id="tp-en"></b><small id="tp-vi"></small></div></div>
+    </header>
+    <div class="section-label">Chọn màn</div>
+    <div id="level-list" class="level-list"></div>
+    <div class="section-label">Học từ trước <span class="muted">· chạm để nghe</span></div>
+    <div id="word-list" class="word-list"></div>
+    <div class="page-no" id="tp-page" aria-hidden="true">2</div>
+  </section>
+
+  <!-- MÀN CHƠI -->
+  <section id="scr-game" class="screen" aria-label="Màn chơi">
+    <canvas id="cv"></canvas>
+    <div class="hud">
+      <button class="icon-btn" id="btn-pause" aria-label="Tạm dừng">❚❚</button>
+      <div class="hud-mid">
+        <span id="hud-title"></span>
+        <div class="bar-track"><div id="hud-progress" class="bar-fill blue"></div></div>
+      </div>
+      <div class="crowd-badge"><span aria-hidden="true">👥</span><span id="hud-crowd">10</span></div>
+    </div>
+    <div id="toast" class="toast hidden"></div>
+
+    <div id="panel" class="panel">
+      <!-- nội dung panel do game.js dựng -->
+    </div>
+
+    <div id="pause" class="overlay hidden">
+      <div class="sheet">
+        <h2>Tạm dừng</h2>
+        <button class="btn primary" id="btn-resume">Chơi tiếp</button>
+        <button class="btn outline" id="btn-restart">Chơi lại màn này</button>
+        <button class="btn outline dark" id="btn-quit">Thoát ra chủ đề</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- KẾT QUẢ -->
+  <section id="scr-result" class="screen" aria-label="Kết quả">
+    <div class="result-stars" id="rs-stars"></div>
+    <h1 id="rs-title" class="rs-title"></h1>
+    <p id="rs-sub" class="tagline center"></p>
+    <div class="stat-grid">
+      <div class="stat"><b id="rs-correct"></b><span>từ nói đúng</span></div>
+      <div class="stat"><b id="rs-speed"></b><span>nói trung bình</span></div>
+      <div class="stat"><b id="rs-earned"></b><span>sao nhận được</span></div>
+    </div>
+    <div class="card" id="rs-good-card">
+      <div class="section-label">Con đã nói tốt</div>
+      <div id="rs-good" class="chips"></div>
+    </div>
+    <div class="card" id="rs-miss-card">
+      <div class="section-label">Luyện thêm</div>
+      <div id="rs-miss"></div>
+    </div>
+    <div class="grow"></div>
+    <div class="rs-actions">
+      <button class="btn primary big" id="rs-next">Màn tiếp theo</button>
+      <div class="two">
+        <button class="btn outline" id="rs-retry">Chơi lại</button>
+        <button class="btn outline dark" id="rs-home">Về chủ đề</button>
+      </div>
+    </div>
+    <div class="page-no" aria-hidden="true">✦</div>
+  </section>
+
+  <!-- CÀI ĐẶT -->
+  <div id="settings" class="overlay hidden">
+    <div class="sheet">
+      <h2>Cài đặt</h2>
+      <label class="row-toggle"><input type="checkbox" id="set-tap" checked> Cho phép chạm vào cổng để chọn</label>
+      <label class="row-toggle"><input type="checkbox" id="set-sound" checked> Âm thanh</label>
+      <label class="row-toggle"><input type="checkbox" id="set-hint" checked> Hiện gợi ý ở trận đấu cuối màn</label>
+      <button class="btn outline" id="btn-test-mic">Thử micro</button>
+      <p id="mic-test-out" class="muted small"></p>
+      <button class="btn outline dark" id="btn-reset">Xoá tiến độ</button>
+      <button class="btn primary" id="btn-close-settings">Xong</button>
+    </div>
+  </div>
+</div>
+
+<script src="words.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
