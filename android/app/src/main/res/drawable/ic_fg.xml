@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Biểu tượng: người que đang chạy cạnh bong bóng lời nói -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- bong bóng lời nói -->
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M56,28h22a8,8 0,0 1,8 8v12a8,8 0,0 1,-8 8h-12l-8,7v-7h-2a8,8 0,0 1,-8 -8v-12a8,8 0,0 1,8 -8z" />
+    <path android:fillColor="#1D2B53"
+        android:pathData="M61,40h20v3h-20zM61,46h13v3h-13z" />
+    <!-- người que -->
+    <path android:fillColor="#E8590C"
+        android:pathData="M38,36m-6,0a6,6 0,1 1,12 0a6,6 0,1 1,-12 0" />
+    <path android:strokeColor="#E8590C" android:strokeWidth="5" android:strokeLineCap="round"
+        android:fillColor="#00000000"
+        android:pathData="M37,45L34,60M36,48L26,54M36,48L45,52M34,60L26,72M34,60L42,70L48,74" />
+</vector>
