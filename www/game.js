@@ -173,6 +173,7 @@
   var TTS = {
     speak: function (text, rate) {
       Music.duck("tts", true, 700 + String(text).length * 90);
+      if (window.VoiceFile && VoiceFile.play(text, function () { TTS.speak(text, rate); })) return;
       if (window.AndroidTTS) { try { window.AndroidTTS.speak(text, "en-US", rate || 0.85); } catch (e) {} return; }
       if (!window.speechSynthesis) return;
       try {
